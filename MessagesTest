@@ -1,0 +1,250 @@
+/*
+
+ * DECLARATION LIST:
+ * m1               - Messages object for Test Data Message 1 (Sent)
+ * m2               - Messages object for Test Data Message 2 (Stored)
+ * m3               - Messages object for Test Data Message 3 (Disregard)
+ * m4               - Messages object for Test Data Message 4 (Sent)
+ * m5               - Messages object for Test Data Message 5 (Stored)
+ * shortMessage     - Short valid message used to test the length check
+ * longMessage      - Message over 250 characters used to test the length limit
+ * over             - How many characters the long message exceeds the limit by
+ * expected         - Expected output string for the length failure test
+ * msg              - Messages object created for individual Part 2 test cases
+ * hash             - Message hash returned by getMessageHash()
+ * colonCount       - Number of colons found in the hash string
+ * ops              - Messages object used to call array operation methods
+ * result           - String result returned by Part 3 operation methods
+ * hasCake          - Boolean flag checking if "Did you get the cake?" is in sentMessages
+ * hasDinner        - Boolean flag checking if "It is dinner time!" is in sentMessages
+ */
+
+import org.junit.Before;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class MessagesTest {
+
+    private Messages m1, m2, m3, m4, m5;
+
+    // Runs before every test: clears all static arrays then populates
+    // them with the 5 official test data messages from the assignment brief.
+    @Before
+    public void setUp() {
+        Messages.clearAll();
+
+        // Test Data Message 1 — Recipient: +27834557896 | Flag: Sent
+        m1 = new Messages("+27834557896", "Did you get the cake?", 0);
+        m1.sentMessage(1);
+
+        // Test Data Message 2 — Recipient: +27838884567 | Flag: Stored
+        m2 = new Messages("+27838884567",
+                "Where are you? You are late! I have asked you to be on time.", 1);
+        m2.sentMessage(3);
+
+        // Test Data Message 3 — Recipient: +27834484567 | Flag: Disregard
+        m3 = new Messages("+27834484567", "Yohoooo, I am at your gate.", 2);
+        m3.sentMessage(2);
+
+        // Test Data Message 4 — Developer: 0838884567 | Flag: Sent
+        m4 = new Messages("0838884567", "It is dinner time!", 3);
+        m4.sentMessage(1);
+
+        // Test Data Message 5 — Recipient: +27838884567 | Flag: Stored
+        m5 = new Messages("+27838884567", "Ok, I am leaving without you.", 4);
+        m5.sentMessage(3);
+    }
+
+    // =====================================================================
+    // PART 2 TESTS — Message Length
+    // =====================================================================
+
+    @Test
+    public void testMessageLengthSuccess() {
+        String shortMessage = "Hi tonight";
+        assertEquals("Message ready to send.", Messages.checkMessageLength(shortMessage));
+    }
+
+    @Test
+    public void testMessageLengthFailure() {
+        String longMessage = "This is a very long message that exceeds the two hundred and fifty "
+                + "character limit set by the QuickChat application and should therefore trigger "
+                + "the failure message indicating how many characters over the limit this message "
+                + "actually is, which is quite a lot.";
+        int over = longMessage.length() - 250;
+        String expected = "Message exceeds 250 characters by " + over + "; please reduce the size.";
+        assertEquals(expected, Messages.checkMessageLength(longMessage));
+    }
+
+    // =====================================================================
+    // PART 2 TESTS — Recipient Cell Number
+    // =====================================================================
+
+    @Test
+    public void testRecipientCellSuccess() {
+        Messages msg = new Messages("+27838968976", "Hi tonight", 0);
+        assertEquals("Cell phone number successfully captured.", msg.checkRecipientCell());
+    }
+
+    @Test
+    public void testRecipientCellFailure() {
+        Messages msg = new Messages("08575975889", "Hi Keegan, did you receive the payment?", 1);
+        assertEquals(
+            "Cell phone number is incorrectly formatted or does not contain an international code. "
+            + "Please correct the number and try again.",
+            msg.checkRecipientCell()
+        );
+    }
+
+    // =====================================================================
+    // PART 2 TESTS — Message Hash
+    // =====================================================================
+
+    @Test
+    public void testMessageHashFormat() {
+        Messages msg = new Messages("+27838968976", "Hi tonight", 0);
+        String hash = msg.getMessageHash();
+        assertEquals(hash, hash.toUpperCase());
+        int colonCount = hash.length() - hash.replace(":", "").length();
+        assertEquals(2, colonCount);
+        assertTrue("Hash should end with HITONIGHT", hash.endsWith("HITONIGHT"));
+    }
+
+    // =====================================================================
+    // PART 2 TESTS — Message ID
+    // =====================================================================
+
+    @Test
+    public void testMessageIDCreated() {
+        Messages msg = new Messages("+27838968976", "Hi tonight", 0);
+        assertTrue("Message ID should not be null or empty",
+                msg.getMessageID() != null && !msg.getMessageID().isEmpty());
+    }
+
+    @Test
+    public void testMessageIDLength() {
+        Messages msg = new Messages("+27838968976", "Hi tonight", 0);
+        assertTrue("Message ID should be 10 characters or less", msg.checkMessageID());
+    }
+
+    // =====================================================================
+    // PART 2 TESTS — sentMessage Options
+    // =====================================================================
+
+    @Test
+    public void testSentMessageSend() {
+        Messages msg = new Messages("+27838968976", "Hi tonight", 0);
+        assertEquals("Message successfully sent.", msg.sentMessage(1));
+    }
+
+    @Test
+    public void testSentMessageDisregard() {
+        Messages msg = new Messages("+27838968976", "Hi tonight", 0);
+        assertEquals("Press 0 to delete the message.", msg.sentMessage(2));
+    }
+
+    @Test
+    public void testSentMessageStore() {
+        Messages msg = new Messages("+27838968976", "Hi tonight", 0);
+        assertEquals("Message successfully stored.", msg.sentMessage(3));
+    }
+
+    // =====================================================================
+    // PART 3 TESTS — Arrays Correctly Populated
+    // =====================================================================
+
+    @Test
+    public void testSentMessagesArrayPopulated() {
+        // After setUp, sentMessages array should contain messages 1 and 4
+        boolean hasCake   = false;
+        boolean hasDinner = false;
+        String[] sent = Messages.getSentMessages();
+        for (int i = 0; i < Messages.getSentCount(); i++) {
+            if (sent[i].equals("Did you get the cake?"))  hasCake   = true;
+            if (sent[i].equals("It is dinner time!"))     hasDinner = true;
+        }
+        assertTrue("Sent array should contain 'Did you get the cake?' and 'It is dinner time!'",
+                hasCake && hasDinner);
+    }
+
+    // =====================================================================
+    // PART 3 TESTS — Display Longest Message
+    // =====================================================================
+
+    @Test
+    public void testDisplayLongestMessage() {
+        // Message 2 is the longest across all 5 test messages
+        Messages ops = new Messages();
+        String result = ops.displayLongestMessage();
+        assertTrue("Longest message should be message 2",
+                result.contains(
+                    "Where are you? You are late! I have asked you to be on time."));
+    }
+
+   
+    //  Search by Message ID
+    
+    @Test
+    public void testSearchByMessageIDFound() {
+        // Use m4's actual generated ID to find "It is dinner time!"
+        Messages ops = new Messages();
+        String result = ops.searchByMessageID(m4.getMessageID());
+        assertTrue("Search by ID should return message 4's text",
+                result.contains("It is dinner time!"));
+    }
+
+    @Test
+    public void testSearchByMessageIDNotFound() {
+        Messages ops = new Messages();
+        assertEquals("Message ID not found.", ops.searchByMessageID("0000000000"));
+    }
+
+    //Search by Recipient
+    
+    @Test
+    public void testSearchByRecipientFound() {
+        // Messages 2 and 5 both have recipient +27838884567
+        Messages ops = new Messages();
+        String result = ops.searchByRecipient("+27838884567");
+        assertTrue("Should contain message 2",
+                result.contains(
+                    "Where are you? You are late! I have asked you to be on time."));
+        assertTrue("Should contain message 5",
+                result.contains("Ok, I am leaving without you."));
+    }
+
+    @Test
+    public void testSearchByRecipientNotFound() {
+        Messages ops = new Messages();
+        assertEquals("No messages found for this recipient.",
+                ops.searchByRecipient("+27000000000"));
+    }
+
+    // Delete by Hash
+    
+    @Test
+    public void testDeleteByHashSuccess() {
+        // Delete message 2 using its hash — should confirm deletion
+        Messages ops = new Messages();
+        String result = ops.deleteMessageByHash(m2.getMessageHash());
+        assertTrue("Should confirm successful deletion",
+                result.contains("successfully deleted"));
+    }
+
+    @Test
+    public void testDeleteByHashNotFound() {
+        Messages ops = new Messages();
+        assertEquals("Hash not found. No message deleted.",
+                ops.deleteMessageByHash("FAKEHASH"));
+    }
+    // Display Report
+  
+    @Test
+    public void testDisplayStoredReport() {
+        Messages ops = new Messages();
+        String result = ops.displayStoredReport();
+        assertTrue("Report should contain Message Hash field", result.contains("Message Hash:"));
+        assertTrue("Report should contain Recipient field",    result.contains("Recipient:"));
+        assertTrue("Report should contain Message field",      result.contains("Message:"));
+    }
+}
