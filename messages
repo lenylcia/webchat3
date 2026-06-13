@@ -1,0 +1,426 @@
+/*
+ 
+ * DECLARATION LIST:
+ * messageID               - Stores the unique 10-digit ID for each message
+ * messageNumber           - Stores the count/number of the message in the session
+ * recipient               - Stores the recipient's cell phone number
+ * message                 - Stores the actual message text
+ * messageHash             - Stores the generated hash for the message
+ * MAX                     - Maximum number of messages each array can hold
+ *
+ * Sent Messages Parallel Arrays 
+ * sentIDs                 - Stores the message IDs of all sent messages
+ * sentHashes              - Stores the message hashes of all sent messages
+ * sentRecipients          - Stores the recipients of all sent messages
+ * sentMessages            - Stores the message text of all sent messages
+ * sentCount               - Tracks how many sent messages are in the array
+ *
+ * --- Disregarded Messages Parallel Arrays ---
+ * disregardedIDs          - Stores the message IDs of all disregarded messages
+ * disregardedHashes       - Stores the message hashes of all disregarded messages
+ * disregardedRecipients   - Stores the recipients of all disregarded messages
+ * disregardedMessages     - Stores the message text of all disregarded messages
+ * disregardedCount        - Tracks how many disregarded messages are in the array
+ *
+ * --- Stored Messages Parallel Arrays ---
+ * storedIDs               - Stores the message IDs of all stored messages
+ * storedHashes            - Stores the message hashes of all stored messages
+ * storedRecipients        - Stores the recipients of all stored messages
+ * storedMessages          - Stores the message text of all stored messages
+ * storedCount             - Tracks how many stored messages are in the array
+ *
+ * totalMessagesSent       - Tracks the total number of messages sent
+ * rand                    - Random object used to generate the message ID
+ * id                      - Stores the randomly generated numeric message ID
+ * idPrefix                - Stores the first 2 digits of the message ID for the hash
+ * words                   - Array storing each word of the message after splitting
+ * firstWord               - Stores the first word of the message for the hash
+ * lastWord                - Stores the last word of the message for the hash
+ * hash                    - Stores the combined hash string before converting to uppercase
+ * sb                      - StringBuilder used to build output strings
+ * file                    - FileWriter used to write messages to the JSON file
+ * reader                  - BufferedReader used to read the stored messages JSON file
+ * line                    - Stores each line read from the JSON file
+ * over                    - Stores how many characters the message exceeds the limit by
+ * longest                 - Stores the current longest message text found while searching
+ * longestRecipient        - Stores the recipient of the current longest message found
+ * result                  - StringBuilder used to build recipient search results
+ * json                    - Formatted JSON string written to the stored messages file
+ * deletedMsg              - Stores the message text of the entry being deleted
+ * search                  - Key string used to locate a JSON field value
+ * start                   - Index of the start of a JSON value
+ * end                     - Index of the end of a JSON value
+ */
+
+import java.io.*;
+import java.util.Random;
+
+public class Messages {
+
+    private String messageID;
+    private int messageNumber;
+    private String recipient;
+    private String message;
+    private String messageHash;
+
+    private static final int MAX = 100;
+
+    // Sent Messages parallel arrays
+    private static String[] sentIDs          = new String[MAX];
+    private static String[] sentHashes       = new String[MAX];
+    private static String[] sentRecipients   = new String[MAX];
+    private static String[] sentMessages     = new String[MAX];
+    private static int sentCount             = 0;
+
+    // Disregarded Messages parallel arrays
+    private static String[] disregardedIDs        = new String[MAX];
+    private static String[] disregardedHashes     = new String[MAX];
+    private static String[] disregardedRecipients = new String[MAX];
+    private static String[] disregardedMessages   = new String[MAX];
+    private static int disregardedCount           = 0;
+
+    // Stored Messages parallel arrays (populated from JSON file)
+    private static String[] storedIDs        = new String[MAX];
+    private static String[] storedHashes     = new String[MAX];
+    private static String[] storedRecipients = new String[MAX];
+    private static String[] storedMessages   = new String[MAX];
+    private static int storedCount           = 0;
+
+    private static int totalMessagesSent = 0;
+
+    public Messages(String recipient, String message, int messageNumber) {
+        this.messageID    = generateMessageID();
+        this.messageNumber = messageNumber;
+        this.recipient    = recipient;
+        this.message      = message;
+        this.messageHash  = createMessageHash();
+    }
+
+    public Messages() {}
+
+    private String generateMessageID() {
+        Random rand = new Random();
+        long id = (long) (rand.nextDouble() * 9_000_000_000L) + 1_000_000_000L;
+        return String.valueOf(id);
+    }
+
+    public boolean checkMessageID() {
+        return messageID != null && messageID.length() <= 10;
+    }
+
+    public String checkRecipientCell() {
+        if (recipient != null && recipient.startsWith("+") && recipient.length() <= 12) {
+            return "Cell phone number successfully captured.";
+        } else {
+            return "Cell phone number is incorrectly formatted or does not contain an "
+                    + "international code. Please correct the number and try again.";
+        }
+    }
+
+    public String createMessageHash() {
+        String idPrefix   = messageID.substring(0, 2);
+        String[] words    = message.trim().split("\\s+");
+        String firstWord  = words[0];
+        String lastWord   = words[words.length - 1];
+        String hash       = idPrefix + ":" + messageNumber + ":" + firstWord + lastWord;
+        return hash.toUpperCase();
+    }
+
+    public String sentMessage(int choice) {
+        switch (choice) {
+            case 1:
+                totalMessagesSent++;
+                sentIDs[sentCount]        = messageID;
+                sentHashes[sentCount]     = messageHash;
+                sentRecipients[sentCount] = recipient;
+                sentMessages[sentCount]   = message;
+                sentCount++;
+                return "Message successfully sent.";
+            case 2:
+                disregardedIDs[disregardedCount]        = messageID;
+                disregardedHashes[disregardedCount]     = messageHash;
+                disregardedRecipients[disregardedCount] = recipient;
+                disregardedMessages[disregardedCount]   = message;
+                disregardedCount++;
+                return "Press 0 to delete the message.";
+            case 3:
+                storeMessage();
+                storedIDs[storedCount]        = messageID;
+                storedHashes[storedCount]     = messageHash;
+                storedRecipients[storedCount] = recipient;
+                storedMessages[storedCount]   = message;
+                storedCount++;
+                return "Message successfully stored.";
+            default:
+                return "Invalid option selected.";
+        }
+    }
+
+    public String printMessages() {
+        if (sentCount == 0) {
+            return "No messages have been sent.";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("\n--- Sent Messages ---\n");
+        for (int i = 0; i < sentCount; i++) {
+            sb.append("Message ID: ").append(sentIDs[i]).append("\n");
+            sb.append("Message Hash: ").append(sentHashes[i]).append("\n");
+            sb.append("Recipient: ").append(sentRecipients[i]).append("\n");
+            sb.append("Message: ").append(sentMessages[i]).append("\n");
+            sb.append("---------------------\n");
+        }
+        return sb.toString();
+    }
+
+    public int returnTotalMessages() {
+        return totalMessagesSent;
+    }
+
+    // Source: Oracle Java SE Documentation - Class FileWriter
+    // https://docs.oracle.com/javase/8/docs/api/java/io/FileWriter.html
+    // FileWriter appends each stored message as a JSON object line to stored_messages.json
+    public void storeMessage() {
+        try (FileWriter file = new FileWriter("stored_messages.json", true)) {
+            String json = "{\"messageID\":\"" + messageID + "\","
+                    + "\"messageHash\":\"" + messageHash + "\","
+                    + "\"recipient\":\"" + recipient + "\","
+                    + "\"message\":\"" + message + "\"}\n";
+            file.write(json);
+        } catch (IOException e) {
+            System.out.println("Error storing message: " + e.getMessage());
+        }
+    }
+
+    // Source: Oracle Java SE Documentation - Class BufferedReader
+    // https://docs.oracle.com/javase/8/docs/api/java/io/BufferedReader.html
+    // Source: Baeldung - Java BufferedReader Guide
+    // https://www.baeldung.com/java-buffered-reader
+    // BufferedReader reads the JSON file line by line; each line is parsed
+    // using extractJsonValue() to populate the storedMessages parallel arrays.
+    public void readStoredMessagesFromJSON() {
+        storedCount = 0;
+        try (BufferedReader reader = new BufferedReader(new FileReader("stored_messages.json"))) {
+            String line;
+            while ((line = reader.readLine()) != null && storedCount < MAX) {
+                line = line.trim();
+                if (line.isEmpty()) continue;
+                String id    = extractJsonValue(line, "messageID");
+                String hash  = extractJsonValue(line, "messageHash");
+                String recip = extractJsonValue(line, "recipient");
+                String msg   = extractJsonValue(line, "message");
+                if (id != null && msg != null) {
+                    storedIDs[storedCount]        = id;
+                    storedHashes[storedCount]     = hash;
+                    storedRecipients[storedCount] = recip;
+                    storedMessages[storedCount]   = msg;
+                    storedCount++;
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("Error reading stored messages: " + e.getMessage());
+        }
+    }
+
+    private String extractJsonValue(String json, String key) {
+        String search = "\"" + key + "\":\"";
+        int start = json.indexOf(search);
+        if (start == -1) return null;
+        start += search.length();
+        int end = json.indexOf("\"", start);
+        if (end == -1) return null;
+        return json.substring(start, end);
+    }
+
+    public String displaySenderAndRecipient(String sender) {
+        if (storedCount == 0) {
+            return "No stored messages to display.";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("\n--- Stored Messages: Sender & Recipient ---\n");
+        for (int i = 0; i < storedCount; i++) {
+            sb.append("Sender: ").append(sender).append("\n");
+            sb.append("Recipient: ").append(storedRecipients[i]).append("\n");
+            sb.append("-------------------------------------------\n");
+        }
+        return sb.toString();
+    }
+
+    public String displayLongestMessage() {
+        if (sentCount == 0 && storedCount == 0 && disregardedCount == 0) {
+            return "No messages available.";
+        }
+
+        String longest          = "";
+        String longestRecipient = "";
+
+        for (int i = 0; i < sentCount; i++) {
+            if (sentMessages[i].length() > longest.length()) {
+                longest          = sentMessages[i];
+                longestRecipient = sentRecipients[i];
+            }
+        }
+        for (int i = 0; i < storedCount; i++) {
+            if (storedMessages[i].length() > longest.length()) {
+                longest          = storedMessages[i];
+                longestRecipient = storedRecipients[i];
+            }
+        }
+        for (int i = 0; i < disregardedCount; i++) {
+            if (disregardedMessages[i].length() > longest.length()) {
+                longest          = disregardedMessages[i];
+                longestRecipient = disregardedRecipients[i];
+            }
+        }
+        return "Longest message:\nRecipient: " + longestRecipient + "\nMessage: " + longest;
+    }
+
+    public String searchByMessageID(String searchID) {
+        for (int i = 0; i < sentCount; i++) {
+            if (sentIDs[i].equals(searchID)) {
+                return "Recipient: " + sentRecipients[i] + "\nMessage: " + sentMessages[i];
+            }
+        }
+        for (int i = 0; i < storedCount; i++) {
+            if (storedIDs[i].equals(searchID)) {
+                return "Recipient: " + storedRecipients[i] + "\nMessage: " + storedMessages[i];
+            }
+        }
+        for (int i = 0; i < disregardedCount; i++) {
+            if (disregardedIDs[i].equals(searchID)) {
+                return "Recipient: " + disregardedRecipients[i] + "\nMessage: " + disregardedMessages[i];
+            }
+        }
+        return "Message ID not found.";
+    }
+
+    public String searchByRecipient(String searchRecipient) {
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < sentCount; i++) {
+            if (sentRecipients[i].equals(searchRecipient)) {
+                result.append("\"").append(sentMessages[i]).append("\"\n");
+            }
+        }
+        for (int i = 0; i < storedCount; i++) {
+            if (storedRecipients[i].equals(searchRecipient)) {
+                result.append("\"").append(storedMessages[i]).append("\"\n");
+            }
+        }
+        for (int i = 0; i < disregardedCount; i++) {
+            if (disregardedRecipients[i].equals(searchRecipient)) {
+                result.append("\"").append(disregardedMessages[i]).append("\"\n");
+            }
+        }
+        return result.length() > 0
+                ? result.toString().trim()
+                : "No messages found for this recipient.";
+    }
+
+    public String deleteMessageByHash(String hash) {
+        for (int i = 0; i < sentCount; i++) {
+            if (sentHashes[i].equals(hash)) {
+                String deletedMsg = sentMessages[i];
+                for (int j = i; j < sentCount - 1; j++) {
+                    sentIDs[j]        = sentIDs[j + 1];
+                    sentHashes[j]     = sentHashes[j + 1];
+                    sentRecipients[j] = sentRecipients[j + 1];
+                    sentMessages[j]   = sentMessages[j + 1];
+                }
+                sentCount--;
+                return "Message: \"" + deletedMsg + "\" successfully deleted.";
+            }
+        }
+        for (int i = 0; i < storedCount; i++) {
+            if (storedHashes[i].equals(hash)) {
+                String deletedMsg = storedMessages[i];
+                for (int j = i; j < storedCount - 1; j++) {
+                    storedIDs[j]        = storedIDs[j + 1];
+                    storedHashes[j]     = storedHashes[j + 1];
+                    storedRecipients[j] = storedRecipients[j + 1];
+                    storedMessages[j]   = storedMessages[j + 1];
+                }
+                storedCount--;
+                return "Message: \"" + deletedMsg + "\" successfully deleted.";
+            }
+        }
+        for (int i = 0; i < disregardedCount; i++) {
+            if (disregardedHashes[i].equals(hash)) {
+                String deletedMsg = disregardedMessages[i];
+                for (int j = i; j < disregardedCount - 1; j++) {
+                    disregardedIDs[j]        = disregardedIDs[j + 1];
+                    disregardedHashes[j]     = disregardedHashes[j + 1];
+                    disregardedRecipients[j] = disregardedRecipients[j + 1];
+                    disregardedMessages[j]   = disregardedMessages[j + 1];
+                }
+                disregardedCount--;
+                return "Message: \"" + deletedMsg + "\" successfully deleted.";
+            }
+        }
+        return "Hash not found. No message deleted.";
+    }
+
+    public String displayStoredReport() {
+        if (sentCount == 0 && storedCount == 0) {
+            return "No messages to display.";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("\n--- Message Report ---\n");
+        for (int i = 0; i < sentCount; i++) {
+            sb.append("Message Hash: ").append(sentHashes[i]).append("\n");
+            sb.append("Recipient: ").append(sentRecipients[i]).append("\n");
+            sb.append("Message: ").append(sentMessages[i]).append("\n");
+            sb.append("----------------------\n");
+        }
+        for (int i = 0; i < storedCount; i++) {
+            sb.append("Message Hash: ").append(storedHashes[i]).append("\n");
+            sb.append("Recipient: ").append(storedRecipients[i]).append("\n");
+            sb.append("Message: ").append(storedMessages[i]).append("\n");
+            sb.append("----------------------\n");
+        }
+        return sb.toString();
+    }
+
+    public static String checkMessageLength(String msg) {
+        if (msg.length() <= 250) {
+            return "Message ready to send.";
+        } else {
+            int over = msg.length() - 250;
+            return "Message exceeds 250 characters by " + over + "; please reduce the size.";
+        }
+    }
+
+    public static void clearAll() {
+        sentIDs          = new String[MAX];
+        sentHashes       = new String[MAX];
+        sentRecipients   = new String[MAX];
+        sentMessages     = new String[MAX];
+        sentCount        = 0;
+
+        disregardedIDs        = new String[MAX];
+        disregardedHashes     = new String[MAX];
+        disregardedRecipients = new String[MAX];
+        disregardedMessages   = new String[MAX];
+        disregardedCount      = 0;
+
+        storedIDs        = new String[MAX];
+        storedHashes     = new String[MAX];
+        storedRecipients = new String[MAX];
+        storedMessages   = new String[MAX];
+        storedCount      = 0;
+
+        totalMessagesSent = 0;
+    }
+
+    // Static getters for test access
+    public static String[] getSentMessages()          { return sentMessages; }
+    public static int getSentCount()                  { return sentCount; }
+    public static String[] getStoredMessages()        { return storedMessages; }
+    public static int getStoredCount()                { return storedCount; }
+    public static String[] getDisregardedMessages()   { return disregardedMessages; }
+    public static int getDisregardedCount()           { return disregardedCount; }
+
+    public String getMessageID()     { return messageID; }
+    public String getMessageHash()   { return messageHash; }
+    public String getRecipient()     { return recipient; }
+    public String getMessage()       { return message; }
+    public int getMessageNumber()    { return messageNumber; }
+}
